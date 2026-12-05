@@ -38,7 +38,11 @@ jobs:
           echo "VCODE=${VCODE}" >> "$GITHUB_ENV"
       - name: Notes
         run: |
-          PREV=$(git describe --tags --abbrev=0 --match 'AMR-*' 2>/dev/null || true)
+          PREV=$(git describe --tags --abbrev=0 --match 'AMR-*' "${GITHUB_SHA}^" 2>/dev/null || true)
+          COUNT=0
+          if [ -n "$PREV" ]; then
+            COUNT=$(git rev-list --count "${PREV}..HEAD")
+          fi
           SIZE_MB=$(awk "BEGIN{printf \"%.2f\", ${SIZE}/1048576}")
           {
             echo "### 构建信息"
@@ -52,10 +56,10 @@ jobs:
             echo "| 产物 | PhhIms-AMR-${SHORT}.apk（${SIZE_MB} MB） |"
             echo "| 签名 | keys/platform.x509.pem + platform.pk8（signapk） |"
             echo ""
-            if [ -n "$PREV" ]; then
-              echo "### 本次变更（对比 ${PREV}）"
+            if [ "$COUNT" -gt 0 ]; then
+              echo "### 本次变更（对比 ${PREV}，共 ${COUNT} 个提交）"
               echo ""
-              git log --no-merges --pretty='- %s (`%h`)' "${PREV}..HEAD" | head -40
+              git log --no-merges --pretty='- %s (`%h`，%an)' "${PREV}..HEAD" | head -40
               echo ""
               echo "### 代码变化"
               echo ""
@@ -68,10 +72,14 @@ jobs:
               echo '```'
               git diff --stat "${PREV}..HEAD" | tail -15
               echo '```'
+            elif [ -n "$PREV" ]; then
+              echo "### 本次变更"
+              echo ""
+              echo "无源码改动（对比 ${PREV} 无新提交），本次仅为工作流或构建配置调整后重新打包。"
             else
               echo "### 本次变更（首个发布，最近 20 条提交）"
               echo ""
-              git log --no-merges -20 --pretty='- %s (`%h`)'
+              git log --no-merges -20 --pretty='- %s (`%h`，%an)'
             fi
             echo ""
             echo "### 安装说明"
